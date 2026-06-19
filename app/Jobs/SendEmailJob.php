@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Models\EmailAttachment;
 use App\Models\EmailLog;
 use App\Models\EmailMessage;
 use App\Models\SmtpProvider;
@@ -22,7 +21,7 @@ class SendEmailJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 1;      // Retry logic is handled internally with backoff
+    public int $tries   = 1;      // Retry logic is handled internally with backoff
     public int $timeout = 120;
 
     public function __construct(
@@ -87,11 +86,14 @@ class SendEmailJob implements ShouldQueue
                 'message'          => $e->getMessage(),
             ]);
 
-            if ($message->status === EmailMessage::STATUS_QUEUED) {
-                // Still has retries — re-queue at the right delay
-                self::dispatch($message->fresh())
+            // Reload once after markAsFailed() has written the new status and next_retry_at
+            $fresh = $message->fresh();
+
+            if ($fresh && $fresh->status === EmailMessage::STATUS_QUEUED) {
+                // Still has retries — re-queue at the scheduled delay
+                self::dispatch($fresh)
                     ->onQueue($this->queue)
-                    ->delay($message->fresh()->next_retry_at);
+                    ->delay($fresh->next_retry_at);
             } else {
                 $webhookService->dispatch($message->user, EmailLog::EVENT_FAILED, $message);
             }
@@ -100,8 +102,11 @@ class SendEmailJob implements ShouldQueue
 
     private function resolveProvider(EmailMessage $message): ?SmtpProvider
     {
-        if ($message->smtpProvider && $message->smtpProvider->isActive && $message->smtpProvider->isHealthy()) {
-            return $message->smtpProvider;
+        // Use pinned provider only if it is loaded, active and healthy
+        $pinned = $message->smtpProvider;
+
+        if ($pinned && $pinned->is_active && $pinned->isHealthy() && ! $pinned->isOverDailyLimit()) {
+            return $pinned;
         }
 
         return $message->user->availableSmtpProvider();
@@ -112,20 +117,18 @@ class SendEmailJob implements ShouldQueue
         $capturedId = '';
 
         $mailer->send([], [], function (Message $msg) use ($message, $provider, &$capturedId) {
-            // To
             foreach ($message->to as $recipient) {
                 $msg->to($recipient['email'], $recipient['name'] ?? null);
             }
 
-            // CC / BCC
             foreach ($message->cc ?? [] as $r) {
                 $msg->cc($r['email'], $r['name'] ?? null);
             }
+
             foreach ($message->bcc ?? [] as $r) {
                 $msg->bcc($r['email'], $r['name'] ?? null);
             }
 
-            // From
             $msg->from(
                 $message->from_address ?? $provider->from_address,
                 $message->from_name ?? $provider->from_name,
@@ -145,12 +148,10 @@ class SendEmailJob implements ShouldQueue
                 $msg->text($message->text_body);
             }
 
-            // Custom headers
             foreach ($message->headers ?? [] as $key => $value) {
                 $msg->getHeaders()->addTextHeader($key, $value);
             }
 
-            // Attachments
             foreach ($message->attachments as $attachment) {
                 $path = Storage::disk('local')->path($attachment->storage_path);
 

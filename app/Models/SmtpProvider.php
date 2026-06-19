@@ -82,8 +82,8 @@ class SmtpProvider extends Model
     public function incrementDailySent(): void
     {
         if (! $this->sent_today_date?->isToday()) {
-            $this->sent_today = 0;
-            $this->sent_today_date = now();
+            // Reset counter in DB before incrementing so yesterday's count is discarded
+            $this->update(['sent_today' => 0, 'sent_today_date' => now()->toDateString()]);
         }
 
         $this->increment('sent_today');

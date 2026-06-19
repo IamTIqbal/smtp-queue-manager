@@ -74,7 +74,14 @@ class EmailDispatcherService
     private function resolveProvider(User $user, ?int $providerId): ?SmtpProvider
     {
         if ($providerId) {
-            return SmtpProvider::where('user_id', $user->id)->findOrFail($providerId);
+            // Scope to the authenticated user and require the provider to be active
+            $provider = SmtpProvider::where('user_id', $user->id)
+                ->where('is_active', true)
+                ->find($providerId);
+
+            abort_if(! $provider, 422, 'The selected SMTP provider was not found or is inactive.');
+
+            return $provider;
         }
 
         return $user->availableSmtpProvider();

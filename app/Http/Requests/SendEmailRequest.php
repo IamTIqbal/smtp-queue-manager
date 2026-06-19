@@ -34,7 +34,7 @@ class SendEmailRequest extends FormRequest
             'tags.*'               => ['string', 'max:64'],
             'metadata'             => ['nullable', 'array'],
             'external_id'          => ['nullable', 'string', 'max:255'],
-            'smtp_provider_id'     => ['nullable', 'integer', 'exists:smtp_providers,id'],
+            'smtp_provider_id'     => ['nullable', 'integer', 'exists:smtp_providers,id,user_id,' . ($this->user()?->id ?? 0) . ',is_active,1'],
             'priority'             => ['nullable', 'integer', 'min:1', 'max:5'],
             'max_attempts'         => ['nullable', 'integer', 'min:1', 'max:10'],
             'scheduled_at'         => ['nullable', 'date', 'after:now'],

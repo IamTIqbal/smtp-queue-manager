@@ -50,6 +50,9 @@ class ProcessWebhookJob implements ShouldQueue
             'extra' => $this->extra,
         ];
 
+        // Encode once so the signature is computed over the exact bytes transmitted
+        $rawBody = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
         $headers = [
             'Content-Type'      => 'application/json',
             'X-Webhook-Event'   => $this->event,
@@ -57,13 +60,14 @@ class ProcessWebhookJob implements ShouldQueue
         ];
 
         if ($this->webhook->secret) {
-            $headers['X-Webhook-Signature'] = 'sha256=' . $this->webhook->sign($payload);
+            $headers['X-Webhook-Signature'] = 'sha256=' . hash_hmac('sha256', $rawBody, $this->webhook->secret);
         }
 
         try {
             $response = Http::withHeaders($headers)
+                ->withBody($rawBody, 'application/json')
                 ->timeout(25)
-                ->post($this->webhook->url, $payload);
+                ->post($this->webhook->url);
 
             if ($response->successful()) {
                 $this->webhook->update(['last_triggered_at' => now(), 'failure_count' => 0]);

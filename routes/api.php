@@ -30,7 +30,7 @@ Route::prefix('v1')->group(function () {
         Route::get('dashboard/stats',            [DashboardController::class, 'stats']);
 
         // Emails
-        Route::post('emails',                    [EmailController::class, 'send']);
+        Route::post('emails', [EmailController::class, 'send'])->middleware('throttle:email-send');
         Route::get('emails',                     [EmailController::class, 'index']);
         Route::get('emails/{uuid}',              [EmailController::class, 'show']);
         Route::post('emails/{uuid}/cancel',      [EmailController::class, 'cancel']);

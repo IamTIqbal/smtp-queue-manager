@@ -48,14 +48,14 @@ class WebhookController extends Controller
 
     public function show(Request $request, Webhook $webhook): JsonResponse
     {
-        $this->authorize($request->user(), $webhook);
+        $this->checkOwnership($request->user(), $webhook);
 
         return response()->json($this->payload($webhook));
     }
 
     public function update(Request $request, Webhook $webhook): JsonResponse
     {
-        $this->authorize($request->user(), $webhook);
+        $this->checkOwnership($request->user(), $webhook);
 
         $data = $request->validate([
             'url'       => ['nullable', 'url', 'max:500'],
@@ -64,14 +64,15 @@ class WebhookController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $webhook->update(array_filter($data, fn ($v) => $v !== null));
+        // Only update keys that were explicitly sent (validated() only includes present keys)
+        $webhook->update(array_filter($data, fn ($v) => ! is_null($v)));
 
         return response()->json($this->payload($webhook));
     }
 
     public function destroy(Request $request, Webhook $webhook): JsonResponse
     {
-        $this->authorize($request->user(), $webhook);
+        $this->checkOwnership($request->user(), $webhook);
 
         $webhook->delete();
 
@@ -80,7 +81,7 @@ class WebhookController extends Controller
 
     public function rotateSecret(Request $request, Webhook $webhook): JsonResponse
     {
-        $this->authorize($request->user(), $webhook);
+        $this->checkOwnership($request->user(), $webhook);
 
         $secret = Str::random(32);
         $webhook->update(['secret' => $secret]);
@@ -88,7 +89,7 @@ class WebhookController extends Controller
         return response()->json(['secret' => $secret, 'message' => 'Secret rotated. Update your endpoint immediately.']);
     }
 
-    private function authorize(mixed $user, Webhook $webhook): void
+    private function checkOwnership(mixed $user, Webhook $webhook): void
     {
         abort_if($webhook->user_id !== $user->id, 403, 'Access denied.');
     }

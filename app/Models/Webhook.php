@@ -42,9 +42,4 @@ class Webhook extends Model
     {
         return in_array($event, $this->events, true) || in_array('*', $this->events, true);
     }
-
-    public function sign(array $payload): string
-    {
-        return hash_hmac('sha256', json_encode($payload), $this->secret ?? '');
-    }
 }

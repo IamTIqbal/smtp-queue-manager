@@ -37,7 +37,7 @@ class SmtpProviderController extends Controller
 
     public function show(Request $request, SmtpProvider $smtpProvider): JsonResponse
     {
-        $this->authorize($request->user(), $smtpProvider);
+        $this->checkOwnership($request->user(), $smtpProvider);
 
         $smtpProvider->loadCount('emailMessages');
 
@@ -46,7 +46,7 @@ class SmtpProviderController extends Controller
 
     public function update(SmtpProviderRequest $request, SmtpProvider $smtpProvider): JsonResponse
     {
-        $this->authorize($request->user(), $smtpProvider);
+        $this->checkOwnership($request->user(), $smtpProvider);
 
         $data = $request->validated();
 
@@ -61,7 +61,7 @@ class SmtpProviderController extends Controller
 
     public function destroy(Request $request, SmtpProvider $smtpProvider): JsonResponse
     {
-        $this->authorize($request->user(), $smtpProvider);
+        $this->checkOwnership($request->user(), $smtpProvider);
 
         $smtpProvider->delete();
 
@@ -70,7 +70,7 @@ class SmtpProviderController extends Controller
 
     public function test(Request $request, SmtpProvider $smtpProvider): JsonResponse
     {
-        $this->authorize($request->user(), $smtpProvider);
+        $this->checkOwnership($request->user(), $smtpProvider);
 
         $data = $request->validate([
             'to' => ['required', 'email'],
@@ -100,7 +100,7 @@ class SmtpProviderController extends Controller
         }
     }
 
-    private function authorize(mixed $user, SmtpProvider $provider): void
+    private function checkOwnership(mixed $user, SmtpProvider $provider): void
     {
         abort_if($provider->user_id !== $user->id, 403, 'Access denied.');
     }

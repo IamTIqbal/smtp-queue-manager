@@ -10,7 +10,8 @@ class PruneEmailLogs extends Command
 {
     protected $signature = 'email:prune
                             {--days=90 : Delete records older than this many days}
-                            {--dry-run : Show counts without deleting}';
+                            {--dry-run : Show counts without deleting}
+                            {--force : Skip confirmation prompt (required for scheduled/non-TTY runs)}';
 
     protected $description = 'Prune old email records and logs to keep the database lean';
 
@@ -36,7 +37,10 @@ class PruneEmailLogs extends Command
             return self::SUCCESS;
         }
 
-        if (! $this->confirm("Delete these records? This cannot be undone.", false)) {
+        // Require --force in non-interactive (cron/scheduler) environments
+        if (! $this->option('force') && ! $this->confirm('Delete these records? This cannot be undone.', false)) {
+            $this->info('Aborted. Pass --force to skip this prompt.');
+
             return self::SUCCESS;
         }
 

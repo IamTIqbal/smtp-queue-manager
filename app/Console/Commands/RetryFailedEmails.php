@@ -48,7 +48,13 @@ class RetryFailedEmails extends Command
                 'next_retry_at' => null,
             ]);
 
-            SendEmailJob::dispatch($message)->onQueue('emails-normal');
+            $queue = match (true) {
+                $message->priority === 1  => config('smtp-queue.queues.urgent', 'emails-urgent'),
+                $message->priority <= 3   => config('smtp-queue.queues.normal', 'emails-normal'),
+                default                   => config('smtp-queue.queues.bulk', 'emails-bulk'),
+            };
+
+            SendEmailJob::dispatch($message)->onQueue($queue);
 
             $bar->advance();
         }
